@@ -19,13 +19,10 @@ import {
   Search,
   HelpCircle,
   CheckCircle2,
-  Sparkles,
-  Send,
   LayoutDashboard,
   Home,
   Info
 } from 'lucide-react';
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { biologyPapers } from './data/biology';
 import { chemistryPapers } from './data/chemistry';
 import { physicsPapers } from './data/physics';
@@ -50,7 +47,6 @@ export default function App() {
     return saved ? new Set(JSON.parse(saved)) : new Set();
   });
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [isBuddyOpen, setIsBuddyOpen] = useState(false);
 
   useEffect(() => {
     localStorage.setItem('masteredTopics', JSON.stringify(Array.from(masteredTopics)));
@@ -350,22 +346,6 @@ export default function App() {
             </motion.div>
           </AnimatePresence>
         </div>
-
-        {/* AI Study Buddy Trigger */}
-        <button 
-          onClick={() => setIsBuddyOpen(true)}
-          className="fixed bottom-8 right-8 w-16 h-16 bg-black text-white rounded-2xl shadow-[var(--shadow-hard-lg)] flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-[60] border-2 border-white group"
-        >
-          <Sparkles className="group-hover:animate-pulse" size={28} />
-          <div className="absolute -top-2 -right-2 bg-pink-500 text-white text-[8px] font-black px-2 py-1 rounded-full border-2 border-black">AI BUDDY</div>
-        </button>
-
-        {/* AI Buddy Window */}
-        <AnimatePresence>
-          {isBuddyOpen && (
-            <RevisionBuddy onClose={() => setIsBuddyOpen(false)} />
-          )}
-        </AnimatePresence>
       </main>
     </div>
   );
@@ -1433,131 +1413,4 @@ function SearchView({ query, papers, practicals, glossary, onNavigate }: {
   );
 }
 
-function RevisionBuddy({ onClose }: { onClose: () => void }) {
-  const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<{ role: 'user' | 'assistant', content: string }[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const scrollRef = React.useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages]);
-
-  const handleSend = async () => {
-    if (!input.trim() || isLoading) return;
-
-    const userMsg = input.trim();
-    setInput('');
-    setMessages(prev => [...prev, { role: 'user', content: userMsg }]);
-    setIsLoading(true);
-
-    try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) throw new Error('API Key missing');
-
-      const genAI = new GoogleGenerativeAI(apiKey);
-      const model = genAI.getGenerativeModel({ 
-        model: "gemini-1.5-flash",
-        systemInstruction: "You are the 'Doodle Revision Buddy', a friendly and creative science tutor for GCSE Edexcel students. Use analogies, draw text-based diagrams if helpful, and keep explanations high-density but energetic. You help with Biology, Chemistry, and Physics. Be encouraging but rigorous with scientific terms."
-      });
-
-      const chat = model.startChat({
-        history: messages.map(m => ({ 
-          role: m.role === 'user' ? 'user' : 'model', 
-          parts: [{ text: m.content }] 
-        })),
-      });
-
-      const result = await chat.sendMessage(userMsg);
-      const response = await result.response;
-      const text = response.text();
-
-      setMessages(prev => [...prev, { role: 'assistant', content: text }]);
-    } catch (err) {
-      setMessages(prev => [...prev, { role: 'assistant', content: "Sorry! My brain is a bit scrambled. Please check your connection or try again later." }]);
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  return (
-    <motion.div 
-      initial={{ opacity: 0, y: 100, scale: 0.9 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 100, scale: 0.9 }}
-      className="fixed bottom-28 right-8 w-[380px] h-[550px] bg-white border-4 border-black rounded-[2.5rem] shadow-[var(--shadow-hard-lg)] z-[70] flex flex-col overflow-hidden"
-    >
-      <div className="p-6 bg-pink-100/50 border-b-4 border-black flex justify-between items-center">
-        <div className="flex items-center gap-3">
-           <div className="w-10 h-10 bg-black text-white rounded-xl flex items-center justify-center rotate-3">
-             <Sparkles size={20} />
-           </div>
-           <div>
-             <h3 className="font-black uppercase text-sm leading-none">Doodle Buddy</h3>
-             <span className="text-[10px] font-bold text-pink-600">Revision AI active</span>
-           </div>
-        </div>
-        <button onClick={onClose} className="p-2 hover:bg-black/5 rounded-full outline-none">
-          <X size={20} />
-        </button>
-      </div>
-
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-4 bg-[url('https://www.transparenttextures.com/patterns/notebook.png')]">
-        {messages.length === 0 && (
-          <div className="text-center py-10 space-y-4">
-             <p className="font-hand text-3xl leading-snug">"Hey! Need help summarizing Mitosis? Or maybe a mnemonic for the Reactivity Series?"</p>
-             <div className="flex flex-wrap justify-center gap-2">
-                {['Explain Electrolysis', 'Test me on Waves', 'Glycerol?'].map(q => (
-                  <button 
-                    key={q} 
-                    onClick={() => setInput(q)}
-                    className="text-[10px] font-black uppercase bg-white border-2 border-black px-3 py-1 rounded-full shadow-[2px_2px_0_0_rgba(0,0,0,1)] hover:translate-y-px hover:shadow-none transition-all"
-                  >
-                    {q}
-                  </button>
-                ))}
-             </div>
-          </div>
-        )}
-        {messages.map((m, i) => (
-          <div key={i} className={cn(
-            "max-w-[85%] p-4 rounded-2xl border-2 border-black font-bold text-sm",
-            m.role === 'user' ? "ml-auto bg-yellow-100" : "mr-auto bg-white"
-          )}>
-            {m.content}
-          </div>
-        ))}
-        {isLoading && (
-          <div className="mr-auto p-4 bg-gray-50 border-2 border-dashed border-gray-300 rounded-2xl flex gap-2">
-             <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" />
-             <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce delay-100" />
-             <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce delay-200" />
-          </div>
-        )}
-      </div>
-
-      <div className="p-4 bg-white border-t-4 border-black">
-        <div className="flex gap-2">
-          <input 
-            type="text" 
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            placeholder="Ask anything..."
-            className="flex-1 bg-gray-100 border-2 border-transparent focus:border-black rounded-xl px-4 py-3 font-bold text-sm outline-none transition-all"
-          />
-          <button 
-            onClick={handleSend}
-            disabled={isLoading || !input.trim()}
-            className="w-12 h-12 bg-black text-white rounded-xl flex items-center justify-center hover:scale-105 active:scale-95 disabled:opacity-50 transition-all"
-          >
-            <Send size={20} />
-          </button>
-        </div>
-      </div>
-    </motion.div>
-  );
-}
